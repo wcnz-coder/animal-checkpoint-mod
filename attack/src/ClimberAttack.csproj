@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net6.0</TargetFramework>
+    <LangVersion>10.0</LangVersion>
+    <Nullable>enable</Nullable>
+    <AssemblyName>ClimberAttack</AssemblyName>
+    <Deterministic>true</Deterministic>
+    <DebugType>none</DebugType>
+    <Version>0.1.1</Version>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="MelonLoader" HintPath="$(MelonNet6)/MelonLoader.dll" Private="false" />
+    <Reference Include="0Harmony" HintPath="$(MelonNet6)/0Harmony.dll" Private="false" />
+  </ItemGroup>
+  <Target Name="CheckMelonLoader" BeforeTargets="ResolveAssemblyReferences">
+    <Error Condition="!Exists('$(MelonNet6)/MelonLoader.dll') Or !Exists('$(MelonNet6)/0Harmony.dll')" Text="Pass -p:MelonNet6=&lt;game/MelonLoader/net6&gt; (MelonLoader v0.7.3 x64)." />
+  </Target>
+</Project>

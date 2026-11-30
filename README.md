@@ -1,23 +1,25 @@
-# Animal Checkpoint Mod
+# Climber Animals：存档点 + 攻击 Mod 合集
 
-《Climber Animals: Together》的个人存档点版，基于 [AnimalTransferMod](https://github.com/crosakabc/climber-animal)（MIT）。保留自己的位置回档，移除原版传送菜单、玩家间传送和手输坐标传送。
+一个发布包包含 `AnimalTransferMod.dll` **1.1.0** 和未经修改的 `ClimberAttack.dll` **0.1.1**。存档点 Mod 基于 [AnimalTransferMod](https://github.com/crosakabc/climber-animal)（MIT），只保留自己的位置回档，不提供玩家间传送或坐标传送。攻击 Mod 厂件和源码固定在 [v0.1.1](https://github.com/wcnz-coder/climber-animals-attack-mod/releases/tag/v0.1.1)，收入本仓库的 `attack/` 目录。
 
-- `Ctrl+S`：在当前自己的角色位置放置存档点。每人同时只有一个，下一次成功放置会覆盖旧点。两次成功放置至少间隔 **5 分钟**；冷却中按键不会覆盖旧点。
+- `Ctrl+S`：新一局进地图后，**第一次可立即放置**。同一局内，成功放置后才开始 **5 分钟**冷却。每人同时只保留一个点；再次成功放置会覆盖旧点。
 - `Ctrl+Z`：回到自己的存档点，可以重复用，不消耗存档点，也不重置冷却。
-- 存档点限于本轮自己的角色；换关、换角色或重启会清除坐标，但不会重置放置冷却。游戏正常识别 Steam 账号时，冷却按账号分别记录在本机；离线识别不到账号时使用本地配置。
+- 重新加载地图或切换到新的活动关卡会清除上一局的坐标和冷却。同一场景里换角色只清除坐标，不会刷新冷却。不再读取上一版写入本机的跨局冷却文件。
 - 联机时各玩家分别安装、各管各的存档点。该限制在客户端生效，不是房主或服务器强制规则，回档仍受游戏本身的联机同步约束。
+- 攻击提示固定在左上角第一行，存档提示在其下方。冷却中按 `Ctrl+S` 会短暂显示剩余秒数。
 
 ## 安装
 
-1. 安装 [MelonLoader 0.7.2](https://github.com/LavaGang/MelonLoader/releases/tag/v0.7.2)。
-2. 从本仓库的 [Releases](../../releases) 下载 `AnimalTransferMod.dll`，放入游戏目录的 `Mods` 文件夹；如果装过原版，先把旧 DLL 移到文件夹外，不要同时加载两版。
-3. 进关后使用以上快捷键。操作反馈显示在 MelonLoader 日志里；本版没有 F4 菜单。
+1. 安装 [MelonLoader 0.7.3 x64](https://github.com/LavaGang/MelonLoader/releases/tag/v0.7.3)。
+2. 从本仓库的 [Releases](../../releases) 下载合集 ZIP。退出游戏后，把 ZIP 中 `Mods/` 的两个 DLL 放进游戏目录的 `Mods`，替换同名旧版；不要保留重复 DLL。
+3. 存档功能不需要额外启动参数。攻击 Mod 继续使用 `--climber-attack-private`，只在满足原有启用条件的仅好友房间生效；详见 [攻击 Mod 说明](attack/README.md)。
 
 ## 构建与测试
 
 ```pwsh
 dotnet build src/AnimalTransferMod.csproj -c Release
 dotnet run --project tests/Checkpoint.Tests.csproj -c Release
+./pack.ps1
 ```
 
-测试覆盖存档点覆盖规则、300 秒边界、冷却期间回档、两个玩家互不影响，以及重启后冷却仍然有效。
+测试覆盖每局首存、300 秒边界、换角色不刷新冷却、冷却期间回档和提示位置。打包脚本会核对攻击 DLL 哈希；不附带游戏文件或加载器。

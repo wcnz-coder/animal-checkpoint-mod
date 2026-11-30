@@ -1,6 +1,4 @@
 using System;
-using System.Globalization;
-using System.IO;
 
 namespace ClimberAnimalMod;
 
@@ -15,40 +13,28 @@ internal enum Placement { Saved, CoolingDown, InvalidPosition }
 internal sealed class Checkpoint
 {
     internal const long CooldownMs = 5 * 60 * 1000;
-    private readonly string _clockPath;
-    private long _wallDeadline;
-    private long _runtimeDeadline;
+    internal const float HudTop = 60f;
+    private int? _scene;
+    private long _nextPlacement;
     private (Run Run, Point Point)? _slot;
 
-    internal Checkpoint(string clockPath)
+    internal bool ObserveScene(int scene)
     {
-        _clockPath = clockPath;
-        if (File.Exists(clockPath) && long.TryParse(File.ReadAllText(clockPath),
-            NumberStyles.None, CultureInfo.InvariantCulture, out var priorDeadline))
-            _wallDeadline = priorDeadline;
+        if (_scene == scene) return false;
+        _scene = scene;
+        _nextPlacement = 0;
+        _slot = null;
+        return true;
     }
 
-    internal Placement Place(Run run, Point point, long utcMs, long runtimeMs, out long remainingMs)
+    internal Placement Place(Run run, Point point, long runtimeMs, out long remainingMs)
     {
-        remainingMs = Math.Max(0, Math.Max(_wallDeadline - utcMs, _runtimeDeadline - runtimeMs));
+        ObserveScene(run.Scene);
+        remainingMs = Math.Max(0, _nextPlacement - runtimeMs);
         if (remainingMs > 0) return Placement.CoolingDown;
         if (!point.IsFinite) return Placement.InvalidPosition;
 
-        long deadline = checked(utcMs + CooldownMs);
-        Directory.CreateDirectory(Path.GetDirectoryName(_clockPath)!);
-        string temporary = _clockPath + "." + Guid.NewGuid().ToString("N") + ".tmp";
-        try
-        {
-            File.WriteAllText(temporary, deadline.ToString(CultureInfo.InvariantCulture));
-            File.Move(temporary, _clockPath, overwrite: true);
-        }
-        finally
-        {
-            if (File.Exists(temporary)) File.Delete(temporary);
-        }
-
-        _wallDeadline = deadline;
-        _runtimeDeadline = checked(runtimeMs + CooldownMs);
+        _nextPlacement = checked(runtimeMs + CooldownMs);
         _slot = (run, point);
         return Placement.Saved;
     }
@@ -64,5 +50,5 @@ internal sealed class Checkpoint
         return false;
     }
 
-    internal void Clear() => _slot = null;
+    internal void ClearPoint() => _slot = null;
 }

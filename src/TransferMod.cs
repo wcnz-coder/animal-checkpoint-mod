@@ -1,13 +1,11 @@
 using System;
 using System.Diagnostics;
-using System.Globalization;
-using System.IO;
 using System.Reflection;
 using MelonLoader;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
-[assembly: MelonInfo(typeof(ClimberAnimalMod.TransferMod), "Animal Checkpoint Mod", "1.0.0", "crosakabc / wcnz-coder")]
+[assembly: MelonInfo(typeof(ClimberAnimalMod.TransferMod), "Animal Checkpoint Mod", "1.1.0", "crosakabc / wcnz-coder")]
 [assembly: MelonGame("x", "Climber Animals Together")]
 
 namespace ClimberAnimalMod;
@@ -15,19 +13,36 @@ namespace ClimberAnimalMod;
 public sealed class TransferMod : MelonMod
 {
     private static readonly Stopwatch Clock = Stopwatch.StartNew();
-    private Checkpoint? _checkpoint;
-    private string? _account;
+    private readonly Checkpoint _checkpoint = new();
     private Run? _activeRun;
     private static Type? _clientType;
-    private static Type? _steamUserType;
+    private static MethodInfo? _findChild;
+    private static Type? _primaryMoverType;
+    private static Type? _secondaryMoverType;
+    private Pending? _pending;
+    private string _toast = "";
+    private long _toastUntil;
     private const BindingFlags PublicStatic = BindingFlags.Public | BindingFlags.Static;
     private const BindingFlags PublicInstance = BindingFlags.Public | BindingFlags.Instance;
+    private sealed record Avatar(int Owner, Transform Transform, Rigidbody? Body, string Kind)
+    {
+        internal Vector3 Position => Body != null ? Body.position : Transform.position;
+    }
+    private sealed record Pending(Avatar Avatar, Vector3 Destination, long At);
 
     public override void OnInitializeMelon() =>
-        LoggerInstance.Msg("Ctrl+S 放置存档点；Ctrl+Z 回到自己的存档点。放置冷却 5 分钟。");
+        LoggerInstance.Msg("Ctrl+S 放置存档点；Ctrl+Z 回档。每局首次立即可用，随后冷却 5 分钟。");
 
     public override void OnUpdate()
     {
+        int scene = SceneManager.GetActiveScene().handle;
+        if (_checkpoint.ObserveScene(scene))
+        {
+            _activeRun = null;
+            _pending = null;
+            _toastUntil = 0;
+        }
+        VerifyReturn();
         if (!Input.GetKey(KeyCode.LeftControl) && !Input.GetKey(KeyCode.RightControl)) return;
         bool save = Input.GetKeyDown(KeyCode.S);
         bool restore = Input.GetKeyDown(KeyCode.Z);
@@ -38,39 +53,35 @@ public sealed class TransferMod : MelonMod
             var actor = FindLocalAvatar();
             if (actor == null)
             {
-                LoggerInstance.Warning("未找到当前本地玩家。");
+                Report("No local player found", "未找到当前本地玩家。");
                 return;
             }
 
-            var run = new Run(SceneManager.GetActiveScene().handle, actor.GetInstanceID());
-            string account = GetAccount();
-            if (_account != account || _checkpoint == null)
-            {
-                // Only the cooldown is stored on disk, never a position or movement target.
-                string folder = Path.Combine(Application.persistentDataPath, "AnimalCheckpointMod");
-                _checkpoint = new Checkpoint(Path.Combine(folder, account + ".cooldown"));
-                _account = account;
-                _activeRun = null;
-            }
+            var run = new Run(scene, actor.Owner);
             var checkpoint = _checkpoint;
-            if (_activeRun != run) checkpoint.Clear();
+            if (_activeRun != run) checkpoint.ClearPoint();
             _activeRun = run;
 
-            var body = actor.GetComponent<Rigidbody>();
+            var body = actor.Body;
             if (save)
             {
-                Vector3 p = body != null ? body.position : actor.position;
+                Vector3 p = actor.Position;
                 var outcome = checkpoint.Place(run, new Point(p.x, p.y, p.z),
-                    DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), Clock.ElapsedMilliseconds,
-                    out long remaining);
-                if (outcome == Placement.Saved) LoggerInstance.Msg("已放置存档点，下次放置需等 5 分钟。");
+                    Clock.ElapsedMilliseconds, out long remaining);
+                if (outcome == Placement.Saved)
+                    Report("Checkpoint saved - Ctrl+Z to return", $"已放置存档点，下次放置需等 5 分钟。角色控制器：{actor.Kind}");
                 else if (outcome == Placement.CoolingDown)
-                    LoggerInstance.Msg($"仍在冷却：{(remaining + 999) / 1000} 秒。原存档点不变。");
-                else LoggerInstance.Warning("当前位置无效，未放置存档点。");
+                    Report($"Checkpoint cooldown: {(remaining + 999) / 1000}s", $"仍在冷却：{(remaining + 999) / 1000} 秒。原存档点不变。");
+                else Report("Invalid position", "当前位置无效，未放置存档点。");
             }
             else if (checkpoint.TryRestore(run, out var p))
             {
                 var destination = new Vector3(p.X, p.Y, p.Z);
+                if (DistanceSquared(actor.Position, destination) < 0.04f)
+                {
+                    Report("Already at checkpoint", "当前位置已在存档点附近。");
+                    return;
+                }
                 if (body != null)
                 {
                     body.position = destination;
@@ -80,25 +91,61 @@ public sealed class TransferMod : MelonMod
                         body.angularVelocity = Vector3.zero;
                     }
                 }
-                else actor.position = destination;
+                else actor.Transform.position = destination;
                 Physics.SyncTransforms();
-                LoggerInstance.Msg("已回到自己的存档点。");
+                _pending = new Pending(actor, destination, Clock.ElapsedMilliseconds + 350);
             }
-            else LoggerInstance.Msg("当前关卡没有自己的存档点。");
+            else Report("No checkpoint in this run", "当前关卡没有自己的存档点。");
         }
         catch (Exception ex)
         {
-            LoggerInstance.Warning("存档操作未完成：" + ex.GetBaseException().Message);
+            Report("Checkpoint operation failed", "存档操作未完成：" + ex.GetBaseException().Message);
         }
     }
 
-    public override void OnSceneWasLoaded(int buildIndex, string sceneName)
+    public override void OnGUI()
     {
-        _checkpoint?.Clear();
-        _activeRun = null;
+        if (Clock.ElapsedMilliseconds < _toastUntil)
+            GUI.Box(new Rect(16f, Checkpoint.HudTop, 320f, 33f), _toast);
     }
 
-    private static Transform? FindLocalAvatar()
+    private void VerifyReturn()
+    {
+        if (_pending is not { } p || Clock.ElapsedMilliseconds < p.At) return;
+        _pending = null;
+        try
+        {
+            var current = FindLocalAvatar();
+            if (current == null || current.Owner != p.Avatar.Owner ||
+                current.Transform != p.Avatar.Transform)
+            {
+                Report("Checkpoint return not verified", "角色已切换，未确认回档。");
+                return;
+            }
+            float error = DistanceSquared(current.Position, p.Destination);
+            if (error <= 2.25f) Report("Returned to checkpoint", "已确认角色回到自己的存档点。");
+            else Report("Return did not hold", $"回档后位置未保持（距存档点 {Math.Sqrt(error):F1} 米）；可能受到游戏同步或移动影响。");
+        }
+        catch (Exception ex)
+        {
+            Report("Checkpoint return not verified", "未确认回档：" + ex.GetBaseException().Message);
+        }
+    }
+
+    private void Report(string toast, string log)
+    {
+        _toast = toast;
+        _toastUntil = Clock.ElapsedMilliseconds + 3500;
+        LoggerInstance.Msg(log);
+    }
+
+    private static float DistanceSquared(Vector3 a, Vector3 b)
+    {
+        float x = a.x - b.x, y = a.y - b.y, z = a.z - b.z;
+        return x * x + y * y + z * z;
+    }
+
+    private static Avatar? FindLocalAvatar()
     {
         _clientType ??= FindType("Il2CppMirror.NetworkClient", "Mirror.NetworkClient");
         // Only the game's normal local-player reference is used; never scan or select peers.
@@ -110,29 +157,31 @@ public sealed class TransferMod : MelonMod
             return null;
         var root = own.transform;
         if (root == null || !own.gameObject.activeInHierarchy) return null;
+        int owner = own.GetInstanceID();
+        _primaryMoverType ??= FindType("Il2Cpp.CharacterController2", "CharacterController2");
+        _secondaryMoverType ??= FindType("Il2Cpp.CharacterControllers", "CharacterControllers");
+        _findChild ??= Array.Find(typeof(Component).GetMethods(PublicInstance),
+            m => m.IsGenericMethodDefinition && m.Name == "GetComponentInChildren" && m.GetParameters().Length == 0);
+        // Use the locomotion script's explicit reference rather than the first collider on a child.
+        foreach (Type? type in new[] { _primaryMoverType, _secondaryMoverType })
+        {
+            if (type == null || _findChild?.MakeGenericMethod(type).Invoke(own, null) is not Behaviour mover ||
+                mover == null || !mover.isActiveAndEnabled) continue;
+            var main = type.GetProperty("controller", PublicInstance)?.GetValue(mover) as CharacterController;
+            if (main != null && main.enabled && IsWithin(root, main.transform))
+                return new Avatar(owner, main.transform, main.GetComponent<Rigidbody>(), type.Name + ".controller");
+            var moverBody = type.GetProperty("rb", PublicInstance)?.GetValue(mover) as Rigidbody;
+            if (moverBody != null && IsWithin(root, moverBody.transform))
+                return new Avatar(owner, moverBody.transform, moverBody, type.Name + ".rb");
+        }
         var controller = own.GetComponentInChildren<CharacterController>();
-        if (controller != null) return controller.transform;
+        if (controller != null && controller.enabled)
+            return new Avatar(owner, controller.transform, controller.GetComponent<Rigidbody>(), "CharacterController");
         var body = own.GetComponentInChildren<Rigidbody>();
-        return body != null ? body.transform : root;
+        return body != null ? new Avatar(owner, body.transform, body, "Rigidbody") : new Avatar(owner, root, null, "local root");
     }
 
-    private static string GetAccount()
-    {
-        _steamUserType ??= FindType("Il2CppSteamworks.SteamUser", "Steamworks.SteamUser");
-        try
-        {
-            object? steamId = _steamUserType?.GetMethod("GetSteamID", PublicStatic, null, Type.EmptyTypes, null)
-                ?.Invoke(null, null);
-            if (steamId != null)
-            {
-                var value = steamId.GetType().GetField("m_SteamID", PublicInstance)?.GetValue(steamId)
-                    ?? steamId.GetType().GetProperty("m_SteamID", PublicInstance)?.GetValue(steamId);
-                if (value is ulong id && id != 0) return id.ToString(CultureInfo.InvariantCulture);
-            }
-        }
-        catch (TargetInvocationException) { /* Steam is not initialized in this run. */ }
-        return "local";
-    }
+    private static bool IsWithin(Transform root, Transform t) => t != null && (t == root || t.IsChildOf(root));
 
     private static Type? FindType(params string[] names)
     {
