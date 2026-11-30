@@ -9,11 +9,16 @@ internal readonly record struct Point(float X, float Y, float Z)
 
 internal readonly record struct Run(int Scene, int Avatar);
 internal enum Placement { Saved, CoolingDown, InvalidPosition }
+internal enum ReturnResult { Reached, NearbyAfterArrival, DidNotHold }
 
 internal sealed class Checkpoint
 {
     internal const long CooldownMs = 5 * 60 * 1000;
-    internal const float HudTop = 60f;
+    internal static float HudTop(int screenHeight) => Math.Max(16f, screenHeight - 60f);
+    internal static ReturnResult AssessReturn(float squaredDistance, bool reachedEarly) =>
+        squaredDistance <= 2.25f ? ReturnResult.Reached
+        : reachedEarly && squaredDistance <= 6.25f ? ReturnResult.NearbyAfterArrival
+        : ReturnResult.DidNotHold;
     private int? _scene;
     private long _nextPlacement;
     private (Run Run, Point Point)? _slot;

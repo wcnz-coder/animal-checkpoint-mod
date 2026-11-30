@@ -39,5 +39,11 @@ Check(!alice.ObserveScene(a.Scene), "same active scene does not reset cooldown")
 Check(alice.ObserveScene(next.Scene) && !alice.TryRestore(next, out _) &&
     alice.Place(next, first, start + 301_000, out _) == Placement.Saved,
     "new round has no old position and first placement is immediately available");
-Check(Checkpoint.HudTop >= 16f + 34f + 10f,
-    "checkpoint HUD starts at y=60, 10 px below the v0.1.1 attack HUD");
+Check(Checkpoint.HudTop(720) == 660 && Checkpoint.HudTop(1080) == 1020,
+    "checkpoint HUD stays at the bottom at both window sizes");
+Check(Checkpoint.AssessReturn(1.6f * 1.6f, true) == ReturnResult.NearbyAfterArrival,
+    "1.6 m of observed drift after reaching the point reports nearby");
+Check(Checkpoint.AssessReturn(1.6f * 1.6f, false) == ReturnResult.DidNotHold,
+    "a small final gap without an observed arrival is not reported as arrived");
+Check(Checkpoint.AssessReturn(18.6f * 18.6f, true) == ReturnResult.DidNotHold,
+    "18.6 m of displacement is still reported as a failed return");
