@@ -1,11 +1,11 @@
 # Climber Animals：存档点 + 攻击 Mod 合集
 
-一个发布包包含 `AnimalTransferMod.dll` **1.1.1** 和未经修改的 `ClimberAttack.dll` **0.1.1**。存档点 Mod 基于 [AnimalTransferMod](https://github.com/crosakabc/climber-animal)（MIT），只保留自己的位置回档，不提供玩家间传送或坐标传送。攻击 Mod 厂件和源码固定在 [v0.1.1](https://github.com/wcnz-coder/climber-animals-attack-mod/releases/tag/v0.1.1)，收入本仓库的 `attack/` 目录。
+一个发布包包含 `AnimalTransferMod.dll` **1.1.2** 和未经修改的 `ClimberAttack.dll` **0.1.1**。存档点 Mod 基于 [AnimalTransferMod](https://github.com/crosakabc/climber-animal)（MIT），只允许传送到自己的存档点，不提供玩家间传送或手输坐标传送。攻击 Mod 厂件和源码固定在 [v0.1.1](https://github.com/wcnz-coder/climber-animals-attack-mod/releases/tag/v0.1.1)，收入本仓库的 `attack/` 目录。
 
 - `Ctrl+S`：新一局进地图后，**第一次可立即放置**。同一局内，成功放置后才开始 **5 分钟**冷却。每人同时只保留一个点；再次成功放置会覆盖旧点。
-- `Ctrl+Z`：回到自己的存档点，可以重复用，不消耗存档点，也不重置冷却。
+- `Ctrl+Z`：直接传送到自己的存档点，可重复使用，不消耗存档点，也不重置冷却。
 - 重新加载地图或切换到新的活动关卡会清除上一局的坐标和冷却。同一场景里换角色只清除坐标，不会刷新冷却。不再读取上一版写入本机的跨局冷却文件。
-- 联机时各玩家分别安装、各管各的存档点。该限制在客户端生效，不是房主或服务器强制规则，回档仍受游戏本身的联机同步约束。
+- 联机时各玩家分别安装、各管各的存档点。自己开房且角色的同步组件匹配时，从房主端执行自己的传送并清除旧的位置插值。普通客机只移动自己的本地角色，最终位置仍由房主的游戏同步决定。
 - 攻击提示仍在左上角；存档提示移到左下角，避开游戏计时器。冷却中按 `Ctrl+S` 会短暂显示剩余秒数。
 - 回档只移动自己的角色一次，并在接下来的几帧核对位置。已到达后小幅偏离显示 `Returned nearby`；发生明显偏离时仍提示回档未保持。
 

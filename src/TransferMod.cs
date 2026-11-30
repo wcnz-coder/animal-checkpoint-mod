@@ -1,11 +1,12 @@
 using System;
+using System.Collections;
 using System.Diagnostics;
 using System.Reflection;
 using MelonLoader;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
-[assembly: MelonInfo(typeof(ClimberAnimalMod.TransferMod), "Animal Checkpoint Mod", "1.1.1", "crosakabc / wcnz-coder")]
+[assembly: MelonInfo(typeof(ClimberAnimalMod.TransferMod), "Animal Checkpoint Mod", "1.1.2", "crosakabc / wcnz-coder")]
 [assembly: MelonGame("x", "Climber Animals Together")]
 
 namespace ClimberAnimalMod;
@@ -17,21 +18,26 @@ public sealed class TransferMod : MelonMod
     private Run? _activeRun;
     private static Type? _clientType;
     private static MethodInfo? _findChild;
+    private static MethodInfo? _findChildren;
     private static Type? _primaryMoverType;
     private static Type? _secondaryMoverType;
+    private static Type? _networkTransformType;
     private Pending? _pending;
+    private (Avatar Avatar, int Scene, Vector3 Destination)? _teleport;
     private string _toast = "";
     private long _toastUntil;
     private const BindingFlags PublicStatic = BindingFlags.Public | BindingFlags.Static;
     private const BindingFlags PublicInstance = BindingFlags.Public | BindingFlags.Instance;
-    private sealed record Avatar(int Owner, Transform Transform, Rigidbody? Body, CharacterController? Controller, string Kind)
+    private sealed record Avatar(Component Identity, Transform Transform, Rigidbody? Body, CharacterController? Controller, string Kind)
     {
+        internal int Owner => Identity.GetInstanceID();
         internal Vector3 Position => Body != null ? Body.position : Transform.position;
     }
+    private sealed record HostRoute(Component NetworkTransform, Transform Target, MethodInfo Notify, MethodInfo Reset);
     private sealed record Pending(Avatar Avatar, Vector3 Destination, long Started, long NextSample, bool Reached);
 
     public override void OnInitializeMelon() =>
-        LoggerInstance.Msg("Ctrl+S 放置存档点；Ctrl+Z 回档。每局首次立即可用，随后冷却 5 分钟。");
+        LoggerInstance.Msg("Ctrl+S 放置存档点；Ctrl+Z 传送到自己的存档点。每局首次立即可用，随后冷却 5 分钟。");
 
     public override void OnUpdate()
     {
@@ -40,6 +46,7 @@ public sealed class TransferMod : MelonMod
         {
             _activeRun = null;
             _pending = null;
+            _teleport = null;
             _toastUntil = 0;
         }
         VerifyReturn();
@@ -81,9 +88,8 @@ public sealed class TransferMod : MelonMod
                     Report("Already at checkpoint", "当前位置已在存档点附近。");
                     return;
                 }
-                MoveAvatar(actor, destination);
-                long now = Clock.ElapsedMilliseconds;
-                _pending = new Pending(actor, destination, now, now + 60, false);
+                // Apply once after the game's movement update, not as a series of writes.
+                _teleport = (actor, scene, destination);
             }
             else Report("No checkpoint in this run", "当前关卡没有自己的存档点。");
         }
@@ -97,6 +103,87 @@ public sealed class TransferMod : MelonMod
     {
         if (Clock.ElapsedMilliseconds < _toastUntil)
             GUI.Box(new Rect(16f, Checkpoint.HudTop(Screen.height), 320f, 33f), _toast);
+    }
+
+    public override void OnLateUpdate()
+    {
+        if (_teleport is not { } request) return;
+        _teleport = null;
+        try
+        {
+            if (SceneManager.GetActiveScene().handle != request.Scene) return;
+            var actor = FindLocalAvatar();
+            if (actor == null || actor.Owner != request.Avatar.Owner ||
+                actor.Transform != request.Avatar.Transform) return;
+
+            var route = FindHostRoute(actor);
+            if (route != null)
+            {
+                Vector3 a = actor.Position, t = route.Target.position, d = request.Destination;
+                var anchorDestination = new Vector3(t.x + d.x - a.x, t.y + d.y - a.y, t.z + d.z - a.z);
+                if (route.Target != actor.Transform) route.Target.position = anchorDestination;
+                MoveAvatar(actor, d);
+                // This build's Mirror uses a server-side reset and the public server-to-clients
+                // teleport notification. Never send a client command or modify network authority.
+                route.Reset.Invoke(route.NetworkTransform, null);
+                route.Notify.Invoke(route.NetworkTransform, new object[] { anchorDestination });
+                LoggerInstance.Msg("已从本地房主的同步组件传送到自己的存档点。正在确认位置。");
+            }
+            else
+            {
+                MoveAvatar(actor, request.Destination);
+                LoggerInstance.Msg(ReadMember(actor.Identity, "isServer") is true
+                    ? "未找到这个角色的同步组件，已执行本地传送，正在确认位置。"
+                    : "已执行本地存档点传送，正在确认位置。");
+            }
+            long now = Clock.ElapsedMilliseconds;
+            _pending = new Pending(actor, request.Destination, now, now + 60, false);
+        }
+        catch (Exception ex)
+        {
+            Report("Checkpoint teleport failed", "存档点传送未完成：" + ex.GetBaseException().Message);
+        }
+    }
+
+    private static HostRoute? FindHostRoute(Avatar actor)
+    {
+        if (ReadMember(actor.Identity, "isServer") is not true ||
+            ReadMember(actor.Identity, "isLocalPlayer") is not true) return null;
+        var type = _networkTransformType ??= FindType("Il2CppMirror.NetworkTransformBase", "Mirror.NetworkTransformBase");
+        if (type == null) return null;
+        var notify = type.GetMethod("RpcTeleport", PublicInstance, null, new[] { typeof(Vector3) }, null);
+        var reset = type.GetMethod("ResetState", PublicInstance, null, Type.EmptyTypes, null);
+        if (notify == null || reset == null) return null;
+        _findChildren ??= Array.Find(typeof(Component).GetMethods(PublicInstance),
+            m => m.IsGenericMethodDefinition && m.Name == "GetComponentsInChildren" && m.GetParameters().Length == 0);
+        try
+        {
+            if (_findChildren?.MakeGenericMethod(type).Invoke(actor.Identity, null) is not IEnumerable list) return null;
+            HostRoute? best = null;
+            int bestDepth = int.MaxValue;
+            foreach (object? value in list)
+            {
+                if (value is not Behaviour network || network == null || !network.isActiveAndEnabled ||
+                    ReadMember(network, "isServer") is not true ||
+                    ReadMember(network, "syncPosition") is not true ||
+                    ReadMember(network, "netIdentity") is not Component owner || owner == null ||
+                    owner.GetInstanceID() != actor.Owner ||
+                    ReadMember(network, "target") is not Transform target || target == null ||
+                    !IsWithin(actor.Identity.transform, target)) continue;
+
+                int depth = 0;
+                for (var t = actor.Transform; t != null && depth < bestDepth; t = t.parent, depth++)
+                    if (t == target)
+                    {
+                        best = new HostRoute(network, target, notify, reset);
+                        bestDepth = depth;
+                        break;
+                    }
+            }
+            return best;
+        }
+        catch (TargetInvocationException) { return null; }
+        catch (ArgumentException) { return null; }
     }
 
     private static void MoveAvatar(Avatar actor, Vector3 destination)
@@ -117,7 +204,7 @@ public sealed class TransferMod : MelonMod
                     body.angularVelocity = Vector3.zero;
                 }
             }
-            else actor.Transform.position = destination;
+            actor.Transform.position = destination;
         }
         finally
         {
@@ -192,7 +279,6 @@ public sealed class TransferMod : MelonMod
             return null;
         var root = own.transform;
         if (root == null || !own.gameObject.activeInHierarchy) return null;
-        int owner = own.GetInstanceID();
         _primaryMoverType ??= FindType("Il2Cpp.CharacterController2", "CharacterController2");
         _secondaryMoverType ??= FindType("Il2Cpp.CharacterControllers", "CharacterControllers");
         _findChild ??= Array.Find(typeof(Component).GetMethods(PublicInstance),
@@ -204,16 +290,23 @@ public sealed class TransferMod : MelonMod
                 mover == null || !mover.isActiveAndEnabled) continue;
             var main = type.GetProperty("controller", PublicInstance)?.GetValue(mover) as CharacterController;
             if (main != null && main.enabled && IsWithin(root, main.transform))
-                return new Avatar(owner, main.transform, main.GetComponent<Rigidbody>(), main, type.Name + ".controller");
+                return new Avatar(own, main.transform, main.GetComponent<Rigidbody>(), main, type.Name + ".controller");
             var moverBody = type.GetProperty("rb", PublicInstance)?.GetValue(mover) as Rigidbody;
             if (moverBody != null && IsWithin(root, moverBody.transform))
-                return new Avatar(owner, moverBody.transform, moverBody, null, type.Name + ".rb");
+                return new Avatar(own, moverBody.transform, moverBody, null, type.Name + ".rb");
         }
         var controller = own.GetComponentInChildren<CharacterController>();
         if (controller != null && controller.enabled)
-            return new Avatar(owner, controller.transform, controller.GetComponent<Rigidbody>(), controller, "CharacterController");
+            return new Avatar(own, controller.transform, controller.GetComponent<Rigidbody>(), controller, "CharacterController");
         var body = own.GetComponentInChildren<Rigidbody>();
-        return body != null ? new Avatar(owner, body.transform, body, null, "Rigidbody") : new Avatar(owner, root, null, null, "local root");
+        return body != null ? new Avatar(own, body.transform, body, null, "Rigidbody") : new Avatar(own, root, null, null, "local root");
+    }
+
+    private static object? ReadMember(object instance, string name)
+    {
+        var type = instance.GetType();
+        return type.GetProperty(name, PublicInstance)?.GetValue(instance)
+            ?? type.GetField(name, PublicInstance)?.GetValue(instance);
     }
 
     private static bool IsWithin(Transform root, Transform t) => t != null && (t == root || t.IsChildOf(root));
