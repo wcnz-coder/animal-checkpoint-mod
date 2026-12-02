@@ -1,13 +1,13 @@
 param(
     [string] $CheckpointDll = (Join-Path $PSScriptRoot 'src/bin/Release/net6.0/AnimalTransferMod.dll'),
-    [string] $Output = (Join-Path $PSScriptRoot 'ClimberAnimals-ModPack-v1.1.2.zip')
+    [string] $Output = (Join-Path $PSScriptRoot 'ClimberAnimals-ModPack-v1.2.0.zip')
 )
 $ErrorActionPreference = 'Stop'
 $CheckpointDll = (Resolve-Path -LiteralPath $CheckpointDll).ProviderPath
 $attack = Join-Path $PSScriptRoot 'attack/Mods/ClimberAttack.dll'
 $expected = '1A4D48F469CDC47165B18987D9D1400B9BA56DF9AB9A87B9C6483DA3963E35C4'
 if ((Get-FileHash -LiteralPath $attack).Hash -ne $expected) { throw 'Attack v0.1.1 release digest mismatch.' }
-if ([Reflection.AssemblyName]::GetAssemblyName($CheckpointDll).Version -ne [Version]'1.1.2.0') { throw 'Expected checkpoint v1.1.2.' }
+if ([Reflection.AssemblyName]::GetAssemblyName($CheckpointDll).Version -ne [Version]'1.2.0.0') { throw 'Expected checkpoint v1.2.0.' }
 $zip = [IO.Compression.ZipFile]::Open($Output, [IO.Compression.ZipArchiveMode]::Create)
 try {
     foreach ($f in @(

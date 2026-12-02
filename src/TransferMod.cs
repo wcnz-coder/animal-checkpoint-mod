@@ -6,12 +6,12 @@ using MelonLoader;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
-[assembly: MelonInfo(typeof(ClimberAnimalMod.TransferMod), "Animal Checkpoint Mod", "1.1.2", "crosakabc / wcnz-coder")]
+[assembly: MelonInfo(typeof(ClimberAnimalMod.TransferMod), "Animal Checkpoint Mod", "1.2.0", "crosakabc / wcnz-coder")]
 [assembly: MelonGame("x", "Climber Animals Together")]
 
 namespace ClimberAnimalMod;
 
-public sealed class TransferMod : MelonMod
+public sealed partial class TransferMod : MelonMod
 {
     private static readonly Stopwatch Clock = Stopwatch.StartNew();
     private readonly Checkpoint _checkpoint = new();
@@ -23,7 +23,7 @@ public sealed class TransferMod : MelonMod
     private static Type? _secondaryMoverType;
     private static Type? _networkTransformType;
     private Pending? _pending;
-    private (Avatar Avatar, int Scene, Vector3 Destination)? _teleport;
+    private (Avatar Avatar, int Scene, Vector3 Destination, ulong Friend)? _teleport;
     private string _toast = "";
     private long _toastUntil;
     private const BindingFlags PublicStatic = BindingFlags.Public | BindingFlags.Static;
@@ -34,10 +34,10 @@ public sealed class TransferMod : MelonMod
         internal Vector3 Position => Body != null ? Body.position : Transform.position;
     }
     private sealed record HostRoute(Component NetworkTransform, Transform Target, MethodInfo Notify, MethodInfo Reset);
-    private sealed record Pending(Avatar Avatar, Vector3 Destination, long Started, long NextSample, bool Reached);
+    private sealed record Pending(Avatar Avatar, Vector3 Destination, long Started, long NextSample, bool Reached, bool ToFriend);
 
     public override void OnInitializeMelon() =>
-        LoggerInstance.Msg("Ctrl+S 放置存档点；Ctrl+Z 传送到自己的存档点。每局首次立即可用，随后冷却 5 分钟。");
+        LoggerInstance.Msg("Ctrl+S 存档；Ctrl+Z 回到存档点；自己开的已就绪私房可按 F6 选择好友传送。");
 
     public override void OnUpdate()
     {
@@ -48,8 +48,11 @@ public sealed class TransferMod : MelonMod
             _pending = null;
             _teleport = null;
             _toastUntil = 0;
+            _friendMenu = Array.Empty<FriendChoice>();
+            _friendCooldown = 0;
         }
         VerifyReturn();
+        if (HandleFriendInput(scene)) return;
         if (!Input.GetKey(KeyCode.LeftControl) && !Input.GetKey(KeyCode.RightControl)) return;
         bool save = Input.GetKeyDown(KeyCode.S);
         bool restore = Input.GetKeyDown(KeyCode.Z);
@@ -89,7 +92,7 @@ public sealed class TransferMod : MelonMod
                     return;
                 }
                 // Apply once after the game's movement update, not as a series of writes.
-                _teleport = (actor, scene, destination);
+                _teleport = (actor, scene, destination, 0);
             }
             else Report("No checkpoint in this run", "当前关卡没有自己的存档点。");
         }
@@ -103,6 +106,7 @@ public sealed class TransferMod : MelonMod
     {
         if (Clock.ElapsedMilliseconds < _toastUntil)
             GUI.Box(new Rect(16f, Checkpoint.HudTop(Screen.height), 320f, 33f), _toast);
+        DrawFriendMenu();
     }
 
     public override void OnLateUpdate()
@@ -117,9 +121,12 @@ public sealed class TransferMod : MelonMod
                 actor.Transform != request.Avatar.Transform) return;
 
             var route = FindHostRoute(actor);
+            Vector3 destination = request.Destination;
+            bool toFriend = request.Friend != 0;
+            if (toFriend && !TryFriendDestination(actor, route, request.Friend, out destination)) return;
             if (route != null)
             {
-                Vector3 a = actor.Position, t = route.Target.position, d = request.Destination;
+                Vector3 a = actor.Position, t = route.Target.position, d = destination;
                 var anchorDestination = new Vector3(t.x + d.x - a.x, t.y + d.y - a.y, t.z + d.z - a.z);
                 if (route.Target != actor.Transform) route.Target.position = anchorDestination;
                 MoveAvatar(actor, d);
@@ -127,7 +134,12 @@ public sealed class TransferMod : MelonMod
                 // teleport notification. Never send a client command or modify network authority.
                 route.Reset.Invoke(route.NetworkTransform, null);
                 route.Notify.Invoke(route.NetworkTransform, new object[] { anchorDestination });
-                LoggerInstance.Msg("已从本地房主的同步组件传送到自己的存档点。正在确认位置。");
+                if (toFriend)
+                {
+                    _friendCooldown = Clock.ElapsedMilliseconds + 3000;
+                    LoggerInstance.Msg("已向同房好友身边传送自己的角色，正在确认位置。");
+                }
+                else LoggerInstance.Msg("已从本地房主的同步组件传送到自己的存档点。正在确认位置。");
             }
             else
             {
@@ -137,11 +149,12 @@ public sealed class TransferMod : MelonMod
                     : "已执行本地存档点传送，正在确认位置。");
             }
             long now = Clock.ElapsedMilliseconds;
-            _pending = new Pending(actor, request.Destination, now, now + 60, false);
+            _pending = new Pending(actor, destination, now, now + 60, false, toFriend);
         }
         catch (Exception ex)
         {
-            Report("Checkpoint teleport failed", "存档点传送未完成：" + ex.GetBaseException().Message);
+            Report(request.Friend != 0 ? "Friend teleport failed" : "Checkpoint teleport failed",
+                (request.Friend != 0 ? "好友传送未完成：" : "存档点传送未完成：") + ex.GetBaseException().Message);
         }
     }
 
@@ -237,14 +250,17 @@ public sealed class TransferMod : MelonMod
             switch (Checkpoint.AssessReturn(error, p.Reached))
             {
                 case ReturnResult.Reached:
-                    Report("Returned to checkpoint", "已确认角色回到自己的存档点。");
+                    if (p.ToFriend) Report("Teleported near friend", "已到达所选好友身边。");
+                    else Report("Returned to checkpoint", "已确认角色回到自己的存档点。");
                     break;
                 case ReturnResult.NearbyAfterArrival:
-                    Report("Returned nearby", $"已到过存档点，随后偏移了 {meters:F1} 米，仍在附近。");
+                    if (p.ToFriend) Report("Teleported nearby", $"已到达好友附近，随后偏移 {meters:F1} 米。");
+                    else Report("Returned nearby", $"已到过存档点，随后偏移了 {meters:F1} 米，仍在附近。");
                     break;
                 default:
-                    Report(p.Reached ? "Position changed after return" : "Return did not hold",
-                        $"回档后位置未保持（距存档点 {meters:F1} 米）；{(p.Reached ? "曾到达附近后离开" : "未确认到达存档点")}。");
+                    if (p.ToFriend) Report("Friend teleport did not hold", $"好友传送后位置未保持（距落点 {meters:F1} 米）。");
+                    else Report(p.Reached ? "Position changed after return" : "Return did not hold",
+                            $"回档后位置未保持（距存档点 {meters:F1} 米）；{(p.Reached ? "曾到达附近后离开" : "未确认到达存档点")}。");
                     break;
             }
         }
@@ -277,6 +293,11 @@ public sealed class TransferMod : MelonMod
         if (identity is not Component own || own == null) return null;
         if (identity.GetType().GetProperty("isLocalPlayer", PublicInstance)?.GetValue(identity) is not true)
             return null;
+        return FindAvatar(own);
+    }
+
+    private static Avatar? FindAvatar(Component own)
+    {
         var root = own.transform;
         if (root == null || !own.gameObject.activeInHierarchy) return null;
         _primaryMoverType ??= FindType("Il2Cpp.CharacterController2", "CharacterController2");
