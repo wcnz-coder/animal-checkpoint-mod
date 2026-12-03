@@ -13,12 +13,13 @@ public sealed partial class TransferMod
 {
     private const BindingFlags PrivateInstance = BindingFlags.NonPublic | BindingFlags.Instance;
     private sealed record FriendChoice(ulong Id, string Name);
+    private sealed record PresentFriend(ulong Id, string Name, Avatar Avatar);
+    private sealed record FriendScan(List<PresentFriend> Players, bool RosterReadable, int Connected, int Ready, int SteamFriends);
     private FriendChoice[] _friendMenu = Array.Empty<FriendChoice>();
     private long _friendCooldown;
     private Func<ulong, string?>? _friendName;
-    private static Type? _gamePlayer;
+    private static Type? _serverType;
     private static Type? _privateLobbyMod;
-    private static MethodInfo? _findInScene;
 
     private bool HandleFriendInput(int scene)
     {
@@ -38,17 +39,30 @@ public sealed partial class TransferMod
                 return true;
             }
             var local = FindLocalAvatar();
-            if (local == null || ReadMember(local.Identity, "isServer") is not true ||
-                !TryLobbyRoster(out var members))
+            if (local == null)
             {
                 _friendMenu = Array.Empty<FriendChoice>();
-                Report("Host a ready private mod lobby", "好友传送只在自己开的已就绪私房里可用。");
+                Report("Enter the map first", "还没有找到你的角色，请进图后再按 F6。");
+                return true;
+            }
+            if (ReadMember(local.Identity, "isServer") is not true)
+            {
+                _friendMenu = Array.Empty<FriendChoice>();
+                Report("Friend teleport is host-only", "只有当前私房的房主可以使用好友传送。");
+                return true;
+            }
+            if (!TryLobbyRoster(out var members, out bool waiting))
+            {
+                _friendMenu = Array.Empty<FriendChoice>();
+                if (waiting) Report("Waiting for friends to enable the mod", "私房里还有玩家没启用 Attack 私房模组。");
+                else Report("Host a ready private mod lobby", "好友传送只在自己开的已就绪私房里可用。");
                 return true;
             }
             if (opening)
             {
+                var scan = ScanFriends(local, members);
                 var choices = new List<FriendChoice>();
-                foreach (var player in PresentSteamFriends(local, members))
+                foreach (var player in scan.Players)
                     choices.Add(new FriendChoice(player.Id, player.Name));
                 choices.Sort((a, b) =>
                 {
@@ -56,7 +70,7 @@ public sealed partial class TransferMod
                     return order == 0 ? a.Id.CompareTo(b.Id) : order;
                 });
                 _friendMenu = choices.ToArray();
-                if (_friendMenu.Length == 0) Report("No Steam friends on this map", "同房同图没有找到可选的 Steam 好友。");
+                if (_friendMenu.Length == 0) ExplainEmptyMenu(members.Count, scan);
             }
             else
             {
@@ -93,12 +107,12 @@ public sealed partial class TransferMod
     private bool TryFriendDestination(Avatar local, HostRoute? route, ulong selected, out Vector3 landing)
     {
         landing = default;
-        if (route == null || !TryLobbyRoster(out var members))
+        if (route == null || !TryLobbyRoster(out var members, out _))
         {
             Report("Private host sync unavailable", "当前没有可用的私房房主同步路径，未传送。");
             return false;
         }
-        foreach (var player in PresentSteamFriends(local, members))
+        foreach (var player in ScanFriends(local, members).Players)
         {
             if (player.Id != selected) continue;
             if (!TryLandingNear(local, player.Avatar, out landing))
@@ -112,16 +126,23 @@ public sealed partial class TransferMod
         return false;
     }
 
-    private static bool TryLobbyRoster(out HashSet<ulong> members)
+    private static bool TryLobbyRoster(out HashSet<ulong> members, out bool waiting)
     {
         members = new HashSet<ulong>();
+        waiting = false;
         // This pack already enforces private + opted-in rooms in Climber Attack v0.1.1.
         // Reuse that selection without changing its matchmaking or permission checks.
         var type = _privateLobbyMod ??= FindType("ClimberAttack.AttackMod");
         if (type == null || type.Assembly.GetName().Name != "ClimberAttack") return false;
         var mod = type.GetField("_running", BindingFlags.Static | BindingFlags.NonPublic)?.GetValue(null);
-        if (mod == null || type.GetMethod("LobbyGate", PrivateInstance)?.Invoke(mod, null)?.ToString() != "Ready" ||
-            type.GetField("_ownedPrivate", PrivateInstance)?.GetValue(mod) is not ulong room || room == 0) return false;
+        if (mod == null || type.GetField("_ownedPrivate", PrivateInstance)?.GetValue(mod) is not ulong room || room == 0)
+            return false;
+        var gate = type.GetMethod("LobbyGate", PrivateInstance)?.Invoke(mod, null)?.ToString();
+        if (gate != "Ready")
+        {
+            waiting = gate == "Waiting";
+            return false;
+        }
         object? steam = type.GetField("_steam", PrivateInstance)?.GetValue(mod);
         if (steam == null) return false;
         var steamType = steam.GetType();
@@ -136,41 +157,132 @@ public sealed partial class TransferMod
         return true;
     }
 
-    private IEnumerable<(ulong Id, string Name, Avatar Avatar)> PresentSteamFriends(Avatar local, HashSet<ulong> members)
+    private void ExplainEmptyMenu(int roomPeers, FriendScan scan)
     {
-        var type = _gamePlayer ??= FindType("Il2Cpp.GamePlayer", "GamePlayer");
-        if (type == null || members.Count == 0) yield break;
-        _findInScene ??= Array.Find(typeof(UnityEngine.Object).GetMethods(PublicStatic),
-            m => m.IsGenericMethodDefinition && m.Name == "FindObjectsOfType" && m.GetParameters().Length == 0);
-        if (_findInScene?.MakeGenericMethod(type).Invoke(null, null) is not IEnumerable players) yield break;
+        if (roomPeers == 0) Report("No other player in the room", "Steam 房间名单目前只有你。");
+        else if (!scan.RosterReadable) Report("Host roster unavailable", "当前游戏版本未能读取房主的连接列表。");
+        else if (scan.Connected == 0) Report("No authenticated Steam peers", "房间有人，但房主还没有识别到已验证的 Steam 玩家连接。");
+        else if (scan.Ready == 0) Report("Friends are not in the map yet", "已识别房间玩家，但他们还没完成进图。");
+        else if (scan.SteamFriends == 0) Report("No Steam friends in the room", "已进图的房间玩家不在你的 Steam 好友列表。");
+        else Report("Friends not ready on this map", "已确认 Steam 好友，但还没找到与本机同图的可用角色。");
+    }
+
+    private FriendScan ScanFriends(Avatar local, HashSet<ulong> members)
+    {
+        var players = new List<PresentFriend>();
+        if (members.Count == 0) return new FriendScan(players, true, 0, 0, 0);
+        var server = _serverType ??= FindType("Il2CppMirror.NetworkServer", "Mirror.NetworkServer");
+        var connections = server?.GetProperty("connections", PublicStatic)?.GetValue(null)
+            ?? server?.GetField("connections", PublicStatic)?.GetValue(null);
+        var values = connections == null ? null : ReadMember(connections, "Values");
+        if (!TryReadCollection(values, 16, out var peers)) return new FriendScan(players, false, 0, 0, 0);
+
         var seen = new HashSet<ulong>();
-        foreach (object? player in players)
+        int connected = 0, ready = 0, friends = 0;
+        foreach (object connection in peers)
         {
-            if (player is not Component component || component == null ||
-                ReadMember(component, "playerSteamId") is not ulong id || !members.Contains(id) ||
-                ReadMember(component, "netIdentity") is not Component identity || identity == null ||
-                identity.GetInstanceID() == local.Owner || ReadMember(identity, "isServer") is not true) continue;
-            var connection = ReadMember(identity, "connectionToClient");
-            if (connection == null || ReadMember(connection, "address") is not string address ||
-                !ulong.TryParse(address, NumberStyles.None, CultureInfo.InvariantCulture, out ulong peer) || peer != id)
-                continue;
-            var avatar = FindAvatar(identity);
-            if (avatar?.Controller == null || !avatar.Controller.enabled ||
-                avatar.Transform.gameObject.scene.handle != local.Transform.gameObject.scene.handle) continue;
+            if (ReadMember(connection, "isAuthenticated") is not true || !TrySteamPeer(connection, out ulong id) ||
+                !members.Contains(id) || !seen.Add(id)) continue;
+            connected++;
+            if (ReadMember(connection, "isReady") is not true) continue;
+            ready++;
             _friendName ??= new SteamFriendNames().Get;
             string? name = _friendName(id);
-            if (name == null || !seen.Add(id)) continue;
+            if (name == null) continue;
+            friends++;
+            var avatar = FindPeerAvatar(local, connection, id);
+            if (avatar == null) continue;
             var label = new string(Array.FindAll(name.ToCharArray(), c => !char.IsControl(c) && c != '<' && c != '>')).Trim();
-            yield return (id, label.Length == 0 ? "Steam friend" : label[..Math.Min(26, label.Length)], avatar);
+            players.Add(new PresentFriend(id, label.Length == 0 ? "Steam friend" : label[..Math.Min(26, label.Length)], avatar));
         }
+        return new FriendScan(players, true, connected, ready, friends);
+    }
+
+    private static bool TrySteamPeer(object connection, out ulong id)
+    {
+        id = 0;
+        if (ReadMember(connection, "address") is not string address) return false;
+        const string prefix = "steam://";
+        if (address.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) address = address[prefix.Length..].TrimEnd('/');
+        return ulong.TryParse(address, NumberStyles.None, CultureInfo.InvariantCulture, out id) && id != 0;
+    }
+
+    private static Avatar? FindPeerAvatar(Avatar local, object connection, ulong id)
+    {
+        var primary = ReadMember(connection, "identity");
+        var actor = LiveAvatar(primary, local, id, allowRigidbody: true);
+        if (actor != null) return actor;
+        // During scene transitions the connection's primary object can still be a lobby
+        // object. Only consider its own server-spawned movement avatar, not scene-wide objects.
+        if (!TryReadCollection(ReadMember(connection, "owned"), 64, out var owned)) return null;
+        Avatar? found = null;
+        foreach (var candidate in owned)
+        {
+            var current = LiveAvatar(candidate, local, id, allowRigidbody: false);
+            if (current == null) continue;
+            if (found != null && found.Owner != current.Owner) return null;
+            found = current;
+        }
+        return found;
+    }
+
+    private static Avatar? LiveAvatar(object? value, Avatar local, ulong id, bool allowRigidbody)
+    {
+        if (value is not Component identity || identity == null || identity.GetInstanceID() == local.Owner ||
+            ReadMember(identity, "isServer") is not true) return null;
+        var owner = ReadMember(identity, "connectionToClient");
+        if (owner == null || !TrySteamPeer(owner, out ulong peer) || peer != id) return null;
+        var avatar = FindAvatar(identity);
+        if (avatar == null || (!allowRigidbody && avatar.Controller == null && !avatar.Kind.EndsWith(".rb", StringComparison.Ordinal)) ||
+            GetLandingCollider(avatar) == null ||
+            avatar.Transform.gameObject.scene.handle != local.Transform.gameObject.scene.handle) return null;
+        return avatar;
+    }
+
+    private static bool TryReadCollection(object? collection, int limit, out List<object> objects)
+    {
+        objects = new List<object>();
+        if (collection == null) return false;
+        if (collection is IEnumerable values)
+        {
+            foreach (object? entry in values)
+            {
+                if (objects.Count >= limit) return false;
+                if (entry != null) objects.Add(entry);
+            }
+            return true;
+        }
+        // Il2CppSystem collections expose a generated enumerator, not CLR IEnumerable.
+        var iterator = collection.GetType().GetMethod("GetEnumerator", PublicInstance, null, Type.EmptyTypes, null)
+            ?.Invoke(collection, null);
+        if (iterator == null) return false;
+        var moveNext = iterator.GetType().GetMethod("MoveNext", PublicInstance, null, Type.EmptyTypes, null);
+        var current = iterator.GetType().GetProperty("Current", PublicInstance);
+        if (moveNext == null || current == null) return false;
+        for (int i = 0; i <= limit; i++)
+        {
+            if (moveNext.Invoke(iterator, null) is not true) return true;
+            if (i == limit) return false;
+            if (current.GetValue(iterator) is object entry) objects.Add(entry);
+        }
+        return false;
+    }
+
+    private static Collider? GetLandingCollider(Avatar avatar)
+    {
+        Collider? shape = avatar.Controller;
+        if (shape == null && avatar.Body != null) shape = avatar.Transform.GetComponent<Collider>();
+        return shape != null && shape.enabled && !shape.isTrigger ? shape : null;
     }
 
     private static bool TryLandingNear(Avatar local, Avatar friend, out Vector3 landing)
     {
         landing = default;
-        if (local.Controller == null || friend.Controller == null) return false;
-        var localBounds = local.Controller.bounds;
-        var friendBounds = friend.Controller.bounds;
+        var localCollider = GetLandingCollider(local);
+        var friendCollider = GetLandingCollider(friend);
+        if (localCollider == null || friendCollider == null) return false;
+        var localBounds = localCollider.bounds;
+        var friendBounds = friendCollider.bounds;
         var position = local.Position;
         var extents = localBounds.extents;
         float radius = Math.Max(extents.x, extents.z);

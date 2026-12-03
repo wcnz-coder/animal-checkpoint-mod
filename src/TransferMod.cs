@@ -6,7 +6,7 @@ using MelonLoader;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
-[assembly: MelonInfo(typeof(ClimberAnimalMod.TransferMod), "Animal Checkpoint Mod", "1.2.0", "crosakabc / wcnz-coder")]
+[assembly: MelonInfo(typeof(ClimberAnimalMod.TransferMod), "Animal Checkpoint Mod", "1.2.1", "crosakabc / wcnz-coder")]
 [assembly: MelonGame("x", "Climber Animals Together")]
 
 namespace ClimberAnimalMod;
