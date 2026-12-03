@@ -1,5 +1,7 @@
 # Climber Animals：存档点 + 攻击 Mod 合集
 
+首次启动遇到 `Failed to Download Cpp2IL`：使用 [MelonLoader 0.7.3 修复包和安装说明](support/melonloader-0.7.3/README.md)，不必重装游戏或 Mod。
+
 一个发布包包含 `AnimalTransferMod.dll` **1.2.0** 和未经修改的 `ClimberAttack.dll` **0.1.1**。存档点 Mod 基于 [AnimalTransferMod](https://github.com/crosakabc/climber-animal)（MIT）。现在也能在自己开的已就绪私房里传到好友身边；不移动好友，不提供手输坐标传送。攻击 Mod 厂件和源码固定在 [v0.1.1](https://github.com/wcnz-coder/climber-animals-attack-mod/releases/tag/v0.1.1)，收入本仓库的 `attack/` 目录。
 
 - `Ctrl+S`：新一局进地图后，**第一次可立即放置**。同一局内，成功放置后才开始 **5 分钟**冷却。每人同时只保留一个点；再次成功放置会覆盖旧点。

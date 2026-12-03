@@ -1,0 +1,266 @@
+[
+  {
+    "path": "Cpp2IL/Cpp2IL.exe",
+    "sha256": "663FB432433B4371FD1EE0EBC321A8FFF2A9AAC5AC4230C843F9E03DDEE4E04C"
+  },
+  {
+    "path": "Cpp2IL/Plugins/Cpp2IL.Plugin.StrippedCodeRegSupport.dll",
+    "sha256": "2CC4F8C66541F18B4DAED5410149EE7859C3190454D30BDA5CCD0895D2989EE6"
+  },
+  {
+    "path": "UnityDependencies/UnityEngine.AccessibilityModule.dll",
+    "sha256": "63B8648E72AFDA08374A854C91FB5BB416F171F2C140263C93322C00F3E0586D"
+  },
+  {
+    "path": "UnityDependencies/UnityEngine.AIModule.dll",
+    "sha256": "324B993BAB79C6D4D146A3548F32F75AC3CD6DAF500125E5386359815525BEC8"
+  },
+  {
+    "path": "UnityDependencies/UnityEngine.AndroidJNIModule.dll",
+    "sha256": "B5F02DE55458A93854FCFDC32B399982506297CBCF938E8385AAE1A37CAC0767"
+  },
+  {
+    "path": "UnityDependencies/UnityEngine.AnimationModule.dll",
+    "sha256": "DDED169E83D73FCA91D5A1E1D9B5E2AE0F7427755BF8336BD8748D0776A95172"
+  },
+  {
+    "path": "UnityDependencies/UnityEngine.ARModule.dll",
+    "sha256": "CEA4C61A842D7F8FBEC19EFFC45C8857E38E870DC6076C4584DDAA56185AC66D"
+  },
+  {
+    "path": "UnityDependencies/UnityEngine.AssetBundleModule.dll",
+    "sha256": "8A906A6201DEADFA28A4599614DA8CB343BD5701313BB1B6AF9B9F192CB2F438"
+  },
+  {
+    "path": "UnityDependencies/UnityEngine.AudioModule.dll",
+    "sha256": "726EC34A393A0025D8C52551A7A1E00C745C853F3F9AD25E06757342563D11F3"
+  },
+  {
+    "path": "UnityDependencies/UnityEngine.ClothModule.dll",
+    "sha256": "59D6F508F6F5BE6E9BD68189EB694D4F00018BD6ADC3956F668218987FA60882"
+  },
+  {
+    "path": "UnityDependencies/UnityEngine.ContentLoadModule.dll",
+    "sha256": "160FA14B2B3290F144F104D688134DB9BED5FD5C070DCD33F70660F18D42D2B0"
+  },
+  {
+    "path": "UnityDependencies/UnityEngine.CoreModule.dll",
+    "sha256": "6E87E20150E76A2F7EB8A43772D83E121871410CA23C9A74D70269C88FB64201"
+  },
+  {
+    "path": "UnityDependencies/UnityEngine.CrashReportingModule.dll",
+    "sha256": "8F93BDA987CD998B3CCAE61AE7F45BBA1A542D397185E1D23F5B0228C5824B7C"
+  },
+  {
+    "path": "UnityDependencies/UnityEngine.DirectorModule.dll",
+    "sha256": "588722E8DE21B872DA835CF00AEC13318A0A32319699973BB004C3AB9B022ED5"
+  },
+  {
+    "path": "UnityDependencies/UnityEngine.dll",
+    "sha256": "72A884A3B02B4EC1C18145F7B63F99726E445B38B7736E68A9F52E29B50EB7FB"
+  },
+  {
+    "path": "UnityDependencies/UnityEngine.DSPGraphModule.dll",
+    "sha256": "9A108F96FCF28A6564C4254968CF7173798A70FC82AB2CA4D03E052955F6C9D8"
+  },
+  {
+    "path": "UnityDependencies/UnityEngine.GameCenterModule.dll",
+    "sha256": "2DF3467B4879DCBDA95E145B045F96D9099A11730C1FD0CAEB6916230F2CCE1C"
+  },
+  {
+    "path": "UnityDependencies/UnityEngine.GIModule.dll",
+    "sha256": "A18896A0CA7206698041E133BF100E912D8D4AC02808E0CC3C9908ED2B117C88"
+  },
+  {
+    "path": "UnityDependencies/UnityEngine.GridModule.dll",
+    "sha256": "229F1FD675C9F7AE2C8AAB2B1847B1A9A07C76A756CD6C0B8DE3896AAEA0B1D1"
+  },
+  {
+    "path": "UnityDependencies/UnityEngine.HotReloadModule.dll",
+    "sha256": "8B5B59EAD3954483DFB3704AA2D97321DEA5128E5D712DEC9C77D0AD4A97D121"
+  },
+  {
+    "path": "UnityDependencies/UnityEngine.ImageConversionModule.dll",
+    "sha256": "E81E1746CBEBF36A9559BD7322B981299D47966995D54D8991782EB81C066C47"
+  },
+  {
+    "path": "UnityDependencies/UnityEngine.IMGUIModule.dll",
+    "sha256": "A8FA136DF42BFD8BF0A355CCCA9AD8BA54F32FE112DC3ABC146346B6C547A58A"
+  },
+  {
+    "path": "UnityDependencies/UnityEngine.InputLegacyModule.dll",
+    "sha256": "E8B27E287A2BDCD07B257BF7A1D27F79C7C8B3C55C2A5DD4DF7340941150CCF7"
+  },
+  {
+    "path": "UnityDependencies/UnityEngine.InputModule.dll",
+    "sha256": "680DF590214F51ECC1A66CBB223171CD8EAF6F6F49733F5BDE144802B724D960"
+  },
+  {
+    "path": "UnityDependencies/UnityEngine.JSONSerializeModule.dll",
+    "sha256": "ABA4007B8E432BC71DE8DD459F03DC89A3BE28EC73F3730304DB6907F36702C2"
+  },
+  {
+    "path": "UnityDependencies/UnityEngine.LocalizationModule.dll",
+    "sha256": "2D6B29C5658868AF5DBCAB505B32F99039E53E98BF8E9DA77958C2EB0E77C020"
+  },
+  {
+    "path": "UnityDependencies/UnityEngine.ParticleSystemModule.dll",
+    "sha256": "2BB442281F04900159D372DF047146B9D22B4553A1D537B519CE3CC1D1C76FD4"
+  },
+  {
+    "path": "UnityDependencies/UnityEngine.PerformanceReportingModule.dll",
+    "sha256": "24C934D02D67D42A6A12547667BD2CDE86A87F0DC5AFA6F09CF98038056AFC97"
+  },
+  {
+    "path": "UnityDependencies/UnityEngine.Physics2DModule.dll",
+    "sha256": "B9474DB590DC2838D04364197169322179F03E27B0E954C3D5BD86423197355E"
+  },
+  {
+    "path": "UnityDependencies/UnityEngine.PhysicsModule.dll",
+    "sha256": "4FC4B5F6115999B88B8649F433F969BE5F5C08E75EFF26FBEC553F85C5E17D0B"
+  },
+  {
+    "path": "UnityDependencies/UnityEngine.ProfilerModule.dll",
+    "sha256": "2A4483B3B8D3A467725B791BC65B81DBDCC4B1F80B5067A46DB68B7B4D4E3F57"
+  },
+  {
+    "path": "UnityDependencies/UnityEngine.PropertiesModule.dll",
+    "sha256": "0D415F5DA4AE2CBD810A2CC4CAE22B06D24872035F7035DBDD8DAEAA03433EBD"
+  },
+  {
+    "path": "UnityDependencies/UnityEngine.RuntimeInitializeOnLoadManagerInitializerModule.dll",
+    "sha256": "21FDBF902ECB5A881E66915EF28A620DBD161F8E1DC2BCBF3CAD3670096CCCC8"
+  },
+  {
+    "path": "UnityDependencies/UnityEngine.ScreenCaptureModule.dll",
+    "sha256": "AEB69BC32580210EFC4298E479FEC487A3C3D4134A27AD54CDDD9D32C9A9C880"
+  },
+  {
+    "path": "UnityDependencies/UnityEngine.SharedInternalsModule.dll",
+    "sha256": "B00523DADA5ACD1540366A8C7D12480E0859B21B4FC467A9B541E6F333A0FF2C"
+  },
+  {
+    "path": "UnityDependencies/UnityEngine.SpriteMaskModule.dll",
+    "sha256": "E4537317A924A1D7CECADC14CD339098CA9B765D280CCC7FECE341FD3A9DFEA2"
+  },
+  {
+    "path": "UnityDependencies/UnityEngine.SpriteShapeModule.dll",
+    "sha256": "56792E6B740B1B17EA6DB1FA4BF515272713CC9CC1E6691E23A29B60038E90C6"
+  },
+  {
+    "path": "UnityDependencies/UnityEngine.StreamingModule.dll",
+    "sha256": "7D1BBCB7F03FE32E29CE0548C7D1318548DF10E462EE9368FF7B44D6D409B4AF"
+  },
+  {
+    "path": "UnityDependencies/UnityEngine.SubstanceModule.dll",
+    "sha256": "290E60916584510E6E67846B9AB1387BEC902130135BBF79F69D040947E54356"
+  },
+  {
+    "path": "UnityDependencies/UnityEngine.SubsystemsModule.dll",
+    "sha256": "17A330E24755A7068D88E4C863B71219564EFF8D82D9A9869297804BD7CBA47C"
+  },
+  {
+    "path": "UnityDependencies/UnityEngine.TerrainModule.dll",
+    "sha256": "ED34E90FCCBE40BBA3DB093557A0DD4F86C4091BA71911A64CC62963EA528055"
+  },
+  {
+    "path": "UnityDependencies/UnityEngine.TerrainPhysicsModule.dll",
+    "sha256": "4788A9F9B280C6152DCB1ED492849F9721BD54BBD0C4B8844F5E5D310EE01D15"
+  },
+  {
+    "path": "UnityDependencies/UnityEngine.TextCoreFontEngineModule.dll",
+    "sha256": "CFE39B3BBD2350C321E91D2C279DE0C8A138A83C336339F57102652A11964404"
+  },
+  {
+    "path": "UnityDependencies/UnityEngine.TextCoreTextEngineModule.dll",
+    "sha256": "263C9DFF86AC2C1A02699CB9A7D6B67E4C51BF325560AF29F803D0561BA2DA1F"
+  },
+  {
+    "path": "UnityDependencies/UnityEngine.TextRenderingModule.dll",
+    "sha256": "BEBF9198449C8A0E6E8518BD12C4564200D2687508102C71BB2F954C4985EFAF"
+  },
+  {
+    "path": "UnityDependencies/UnityEngine.TilemapModule.dll",
+    "sha256": "6508CFBB1593D0ECBE94E67784942CBA36733CFD39B1DD06A0BC7016AAFF2D93"
+  },
+  {
+    "path": "UnityDependencies/UnityEngine.TLSModule.dll",
+    "sha256": "8DCE2B549CF21491C891EC836944B4D2133C819AABE343FF1F8E0CBB66933D1D"
+  },
+  {
+    "path": "UnityDependencies/UnityEngine.UIElementsModule.dll",
+    "sha256": "01981AA16584BA40ADA141B7087DE3B63BB51C61BBC676DD8C60DEE399AC37E9"
+  },
+  {
+    "path": "UnityDependencies/UnityEngine.UIModule.dll",
+    "sha256": "848002ACD03F562EC3382033FCDD29F1AAD85DDCD94AA8BD870A9577B43299E7"
+  },
+  {
+    "path": "UnityDependencies/UnityEngine.UmbraModule.dll",
+    "sha256": "97C5F2633E6E352B5598C068FF87F50BD2C5BD07E561B255858096BD9912B2C4"
+  },
+  {
+    "path": "UnityDependencies/UnityEngine.UnityAnalyticsCommonModule.dll",
+    "sha256": "F5F72BDD1B36AEE293AD57A7BCC2E2A2A9549299D8E15BED175E4C4FEF522E6E"
+  },
+  {
+    "path": "UnityDependencies/UnityEngine.UnityAnalyticsModule.dll",
+    "sha256": "798D064FB648AE28B67D91C5BC1BEFFB503FAA26C06F9A7BFF1940B7DA9DE9AA"
+  },
+  {
+    "path": "UnityDependencies/UnityEngine.UnityConnectModule.dll",
+    "sha256": "6C8A220BAD176C5054112F37F32DEFE0D36DFD1434B68B9E20D617A16AD41935"
+  },
+  {
+    "path": "UnityDependencies/UnityEngine.UnityCurlModule.dll",
+    "sha256": "327A47B47CF7E7040E3603D410337C0241DD3196B20E0BAE985CCBA75922BB7E"
+  },
+  {
+    "path": "UnityDependencies/UnityEngine.UnityTestProtocolModule.dll",
+    "sha256": "512E7C66805916F583A2673B764067A15377F85FB52590E92C668AB60A926059"
+  },
+  {
+    "path": "UnityDependencies/UnityEngine.UnityWebRequestAssetBundleModule.dll",
+    "sha256": "C3E11E09467E860F4D934CCAA2D304B67325405FCC18B8881E7D78EADC56DABB"
+  },
+  {
+    "path": "UnityDependencies/UnityEngine.UnityWebRequestAudioModule.dll",
+    "sha256": "CFDDD635D1DF44D729669B98F2A2DFD9C589137D37AB6E008704DFF2726847D9"
+  },
+  {
+    "path": "UnityDependencies/UnityEngine.UnityWebRequestModule.dll",
+    "sha256": "9E12FADDE7CF3F67AF1A365A0CEF7C4507AADB96D45E117F5F88673AE031F5B1"
+  },
+  {
+    "path": "UnityDependencies/UnityEngine.UnityWebRequestTextureModule.dll",
+    "sha256": "523BC416AEFAE36A82892F23ADD72770BFA05A16D4FBCDCB9C8928CF98676BC7"
+  },
+  {
+    "path": "UnityDependencies/UnityEngine.UnityWebRequestWWWModule.dll",
+    "sha256": "F5DE109AD09CDE02FF670DBC8304455EA8AB564ED694B7F3850AB2A673706677"
+  },
+  {
+    "path": "UnityDependencies/UnityEngine.VehiclesModule.dll",
+    "sha256": "88A3C7733EE15F676EDA8F0B2495776902F372BAFA645EC67C852F3BC569C609"
+  },
+  {
+    "path": "UnityDependencies/UnityEngine.VFXModule.dll",
+    "sha256": "39BB3733B83DE8A372030984FB997AEEDCB924CD3021C27E10162657E94BD992"
+  },
+  {
+    "path": "UnityDependencies/UnityEngine.VideoModule.dll",
+    "sha256": "8905ED88D518CE339B988BD3E60749C75F9D97B3A9F42877433AB62334DC5B92"
+  },
+  {
+    "path": "UnityDependencies/UnityEngine.VRModule.dll",
+    "sha256": "0B29B17CAED08FD2D8CB6DF4273947D2CB3C96033CB21F859FD507609933D247"
+  },
+  {
+    "path": "UnityDependencies/UnityEngine.WindModule.dll",
+    "sha256": "3B962798AC9DF4FB52E3FB5A1FC3CD6F7FCC45F0FB1E998CF90EF091727241B5"
+  },
+  {
+    "path": "UnityDependencies/UnityEngine.XRModule.dll",
+    "sha256": "1B7E99493177BB3918A1B2D78F9EA98E6506D5BE6E29FF679FB3C82E0A986581"
+  }
+]
